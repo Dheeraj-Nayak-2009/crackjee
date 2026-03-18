@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crack JEE</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body {
+    width:100%; height:100%; overflow:hidden;
+    background:#0d1e2e; cursor:crosshair; user-select:none;
+  }
+  #floor {
+    position:fixed; inset:0; z-index:0;
+    background:
+      radial-gradient(ellipse 100% 60% at 50% 100%, rgba(8,20,32,0.97) 0%, transparent 70%),
+      linear-gradient(180deg, #18303f 0%, #0c1b28 60%, #07121c 100%);
+  }
+  /* All canvases stacked */
+  canvas { position:fixed; inset:0; display:block; }
+  #puddles { z-index:1; }
+  #ice     { z-index:10; }
+  #jeeCvs  { z-index:20; }   /* JEE text + its own cracks */
+  #fx      { z-index:30; }   /* falling chunks, drips */
+  #sw {
+    position:fixed; pointer-events:none; z-index:40;
+    border-radius:50%;
+    border:1.5px solid rgba(180,230,255,0.7);
+    width:0; height:0;
+    transform:translate(-50%,-50%);
+    opacity:0;
+  }
+  #hint {
+    position:fixed; bottom:22px; left:50%; transform:translateX(-50%);
+    z-index:50; color:rgba(170,215,240,0.38);
+    font-family:Georgia,serif; font-size:12px; letter-spacing:0.14em;
+    pointer-events:none; transition:opacity 1.2s;
+  }
+  #counter {
+    position:fixed; top:18px; right:22px; z-index:50;
+    color:rgba(160,210,240,0.3); font-family:Georgia,serif;
+    font-size:11px; letter-spacing:0.1em; pointer-events:none;
+  }
+
+  /* ── SUCCESS OVERLAY ── */
+  #success {
+    position:fixed; inset:0; z-index:100;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    pointer-events:none; opacity:0;
+    transition: opacity 1.8s ease-in;
+  }
+  #success.show { opacity:1; }
+  #success::before {
+    content:''; position:absolute; inset:0;
+    background: radial-gradient(ellipse 65% 50% at 50% 48%,
+      rgba(255,220,80,0.13) 0%, rgba(255,180,40,0.06) 40%, transparent 70%);
+    animation: pulse 3s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100%{ transform:scale(1); opacity:0.7; }
+    50%    { transform:scale(1.08); opacity:1; }
+  }
+  #success-main {
+    font-family:Georgia,'Times New Roman',serif;
+    font-size:clamp(52px,9vw,110px); font-weight:900;
+    letter-spacing:0.06em; text-align:center;
+    color:transparent;
+    -webkit-text-stroke:1.5px rgba(255,230,120,0.7);
+    background:linear-gradient(155deg,#fff9e0 0%,#ffe97a 22%,#ffd040 45%,#ffe88a 65%,#fff5c0 85%,#ffffff 100%);
+    -webkit-background-clip:text; background-clip:text;
+    filter:drop-shadow(0 0 40px rgba(255,210,60,0.55)) drop-shadow(0 0 80px rgba(255,180,30,0.3)) drop-shadow(0 4px 12px rgba(0,0,0,0.5));
+    animation:riseIn 1.4s cubic-bezier(0.16,1,0.3,1) 0.3s both;
+  }
+  @keyframes riseIn {
+    from{ opacity:0; transform:translateY(38px) scale(0.92); }
+    to  { opacity:1; transform:translateY(0)    scale(1); }
+  }
+  #success-sub {
+    margin-top:18px; font-family:Georgia,serif;
+    font-size:clamp(13px,2vw,20px); letter-spacing:0.28em;
+    text-transform:uppercase; color:rgba(255,235,140,0.55);
+    text-shadow:0 0 24px rgba(255,200,60,0.35);
+    animation:riseIn 1.4s cubic-bezier(0.16,1,0.3,1) 0.7s both;
+  }
+  #success-line {
+    margin-top:28px; width:clamp(160px,30vw,340px); height:1px;
+    background:linear-gradient(90deg,transparent,rgba(255,220,80,0.5) 30%,rgba(255,240,160,0.8) 50%,rgba(255,220,80,0.5) 70%,transparent);
+    animation:riseIn 1s ease 1.1s both;
+  }
+  #success-footer {
+    margin-top:22px; font-family:Georgia,serif;
+    font-size:clamp(11px,1.4vw,15px); letter-spacing:0.22em;
+    color:rgba(200,230,255,0.28);
+    animation:riseIn 1s ease 1.4s both;
+  }
+  .spark {
+    position:fixed; pointer-events:none; z-index:99;
+    width:3px; height:3px; border-radius:50%;
+    background:rgba(255,220,80,0.9);
+    box-shadow:0 0 6px 2px rgba(255,200,50,0.6);
+    animation:sparkFloat linear forwards;
+  }
+  @keyframes sparkFloat {
+    0%  { opacity:1; transform:translate(0,0) scale(1); }
+    100%{ opacity:0; transform:translate(var(--sx),var(--sy)) scale(0.2); }
+  }
+</style>
+</head>
+<body>
+<div id="floor"></div>
+<canvas id="puddles"></canvas>
+<canvas id="ice"></canvas>
+<canvas id="jeeCvs"></canvas>
+<canvas id="fx"></canvas>
+
+<div id="success">
+  <div id="success-main">JEE CRACKED?</div>
+  <div id="success-sub">No? Then why are you still here?</div>
+  <div id="success-line"></div>
+  <div id="success-footer">EVERY CLICK SHATTERS THIS ICE &nbsp;·&nbsp; EVERY DELAY SHATTERS YOUR DREAMS</div>
+</div>
+
+<div id="sw"></div>
+<div id="hint">CLICK TO SHATTER</div>
+<div id="counter">0 / 100</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// SETUP
+// ─────────────────────────────────────────────────────────────────────────────
+const iceCvs   = document.getElementById('ice');
+const jeeCvs   = document.getElementById('jeeCvs');
+const fxCvs    = document.getElementById('fx');
+const pudCvs   = document.getElementById('puddles');
+const ictx = iceCvs.getContext('2d');
+const jctx = jeeCvs.getContext('2d');
+const fctx = fxCvs.getContext('2d');
+const pctx = pudCvs.getContext('2d');
+
+let W, H;
+// Offscreen crack accumulator (ice surface cracks)
+const crackOff = document.createElement('canvas');
+const coctx    = crackOff.getContext('2d');
+
+// Offscreen for JEE text rendering (source for sampling)
+const jeeOff   = document.createElement('canvas');
+const joct     = jeeOff.getContext('2d');
+
+// Offscreen for JEE cracks accumulator
+const jeeCrackOff = document.createElement('canvas');
+const jcoctx      = jeeCrackOff.getContext('2d');
+
+let jeeRendered   = false;
+let jeeFontSize   = 0;
+let jeeX = 0, jeeY = 0;
+let jeeW = 0, jeeH = 0;
+let jeeShattered  = false;
+let jeeTextPieces = [];
+let jeeCrackWidth = 0.6;
+let jeeCracks     = [];
+
+function resize() {
+  W = iceCvs.width = jeeCvs.width = fxCvs.width = pudCvs.width = window.innerWidth;
+  H = iceCvs.height = jeeCvs.height = fxCvs.height = pudCvs.height = window.innerHeight;
+  crackOff.width = crackOff.height && W; crackOff.width = W; crackOff.height = H;
+  jeeOff.width = W; jeeOff.height = H;
+  jeeCrackOff.width = W; jeeCrackOff.height = H;
+  jeeRendered = false;
+  renderJeeBase();
+}
+window.addEventListener('resize', resize);
+
+function renderJeeBase() {
+  // Render JEE onto jeeOff — this is our "master" that we sample from
+  jeeFontSize = Math.min(W * 0.18, 240);
+  joct.clearRect(0, 0, W, H);
+  joct.save();
+  joct.font = `900 ${jeeFontSize}px Georgia, 'Times New Roman', serif`;
+  joct.textAlign = 'center';
+  joct.textBaseline = 'middle';
+  jeeX = W / 2;
+  jeeY = H / 2;
+  const metrics = joct.measureText('JEE');
+  jeeW = metrics.width;
+  jeeH = jeeFontSize;
+
+  // Frosted ice gradient fill
+  const tg = joct.createLinearGradient(jeeX - jeeW/2, jeeY - jeeH/2, jeeX + jeeW/2, jeeY + jeeH/2);
+  tg.addColorStop(0,    'rgba(255,255,255,0.92)');
+  tg.addColorStop(0.28, 'rgba(210,240,255,0.78)');
+  tg.addColorStop(0.55, 'rgba(175,220,250,0.68)');
+  tg.addColorStop(0.8,  'rgba(205,238,255,0.82)');
+  tg.addColorStop(1,    'rgba(240,252,255,0.9)');
+  joct.fillStyle = tg;
+  joct.fillText('JEE', jeeX, jeeY);
+
+  // Stroke — ice edge
+  joct.strokeStyle = 'rgba(120,190,230,0.55)';
+  joct.lineWidth = 2;
+  joct.strokeText('JEE', jeeX, jeeY);
+
+  // Inner gloss — lighter sweep
+  joct.globalCompositeOperation = 'source-atop';
+  const gl = joct.createLinearGradient(jeeX - jeeW*0.4, jeeY - jeeH*0.4, jeeX, jeeY + jeeH*0.2);
+  gl.addColorStop(0,   'rgba(255,255,255,0.35)');
+  gl.addColorStop(0.5, 'rgba(255,255,255,0.08)');
+  gl.addColorStop(1,   'rgba(255,255,255,0)');
+  joct.fillStyle = gl;
+  joct.fillRect(jeeX - jeeW/2, jeeY - jeeH/2 - 10, jeeW, jeeH + 20);
+  joct.restore();
+
+  jeeRendered  = true;
+  jeeShattered = false;
+  jeeTextPieces = [];
+  jeeCracks     = [];
+}
+
+resize();
+
+// ─────────────────────────────────────────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────────────────────────────────────────
+const rnd   = (a,b) => a + Math.random()*(b-a);
+const pick  = a => a[Math.random()*a.length|0];
+const clamp = (v,lo,hi) => v<lo?lo:v>hi?hi:v;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────────────────────────────────────
+const ICE_ALPHA_START = 0.92;
+const GRAVITY         = 0.28;
+const MAX_SEGS        = 140;
+
+let iceAlpha    = ICE_ALPHA_START;
+let clickCount  = 0;
+let totalDamage = 0;
+
+// (JEE crack state declared above near renderJeeBase)
+
+// Ice surface cracks
+let liveSegs = [];
+// Falling ice chunks
+let chunks   = [];
+// Melt drips
+let drips    = [];
+
+const counterEl = document.getElementById('counter');
+const hintEl    = document.getElementById('hint');
+const successEl = document.getElementById('success');
+let   successShown = false;
+
+function showSuccess() {
+  if (successShown) return;
+  successShown = true;
+  setTimeout(() => {
+    successEl.classList.add('show');
+    burstSparks();
+    const iv = setInterval(burstSparks, 1400);
+    setTimeout(() => clearInterval(iv), 9000);
+  }, 900);
+}
+
+function burstSparks() {
+  const cx = W/2, cy = H/2;
+  for (let i=0; i<22; i++) {
+    const el = document.createElement('div');
+    el.className = 'spark';
+    const angle = rnd(0, Math.PI*2);
+    const dist  = rnd(80, Math.min(W,H)*0.44);
+    el.style.left   = cx + 'px';
+    el.style.top    = cy + 'px';
+    el.style.setProperty('--sx', Math.cos(angle)*dist + 'px');
+    el.style.setProperty('--sy', Math.sin(angle)*dist + 'px');
+    el.style.animationDuration = rnd(0.8,2.2) + 's';
+    el.style.animationDelay    = rnd(0,0.5) + 's';
+    el.style.width  = rnd(2,5) + 'px';
+    el.style.height = el.style.width;
+    el.style.background = `hsl(${rnd(38,55)|0},100%,${rnd(70,92)|0}%)`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ICE SLAB
+// ─────────────────────────────────────────────────────────────────────────────
+function drawIceSlab(c, alpha) {
+  c.save(); c.globalAlpha = alpha;
+  const g1 = c.createLinearGradient(0,0,W*0.7,H);
+  g1.addColorStop(0,    'rgba(205,235,255,0.88)');
+  g1.addColorStop(0.35, 'rgba(182,222,248,0.82)');
+  g1.addColorStop(0.7,  'rgba(162,212,242,0.78)');
+  g1.addColorStop(1,    'rgba(188,226,250,0.85)');
+  c.fillStyle = g1; c.fillRect(0,0,W,H);
+  const g2 = c.createRadialGradient(W*.45,H*.4,0,W*.45,H*.4,Math.max(W,H)*.7);
+  g2.addColorStop(0,  'rgba(135,192,228,0.16)');
+  g2.addColorStop(1,  'rgba(55,125,182,0.06)');
+  c.fillStyle = g2; c.fillRect(0,0,W,H);
+  for (let i=0;i<5;i++) {
+    const y=H*(0.1+i*0.17+Math.random()*0.04);
+    const b=c.createLinearGradient(0,y-2,0,y+3);
+    b.addColorStop(0,'rgba(255,255,255,0)');
+    b.addColorStop(.5,`rgba(255,255,255,${0.03+Math.random()*0.04})`);
+    b.addColorStop(1,'rgba(255,255,255,0)');
+    c.fillStyle=b; c.fillRect(0,y-2,W,5);
+  }
+  const g3=c.createRadialGradient(W*.1,H*.08,0,W*.1,H*.08,W*.44);
+  g3.addColorStop(0,'rgba(255,255,255,0.36)'); g3.addColorStop(1,'rgba(0,0,0,0)');
+  c.fillStyle=g3; c.fillRect(0,0,W,H);
+  c.restore();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ICE SURFACE CRACK BUILDER
+// ─────────────────────────────────────────────────────────────────────────────
+function buildCracks(cx,cy) {
+  const segs=[]; const maxL=Math.min(W,H)*rnd(0.22,0.52);
+  const arms=4+(Math.random()*5|0)+Math.min(clickCount*0.3,4)|0;
+  function branch(ox,oy,ang,rem,w,depth,t){
+    if(rem<4||segs.length>=MAX_SEGS)return;
+    let x=ox,y=oy,a=ang,r=rem,ww=w,time=t;
+    while(r>4&&segs.length<MAX_SEGS){
+      const sl=r*rnd(0.07,0.16); a+=rnd(-0.22,0.22);
+      const nx=x+Math.cos(a)*sl,ny=y+Math.sin(a)*sl;
+      segs.push({x1:x,y1:y,x2:nx,y2:ny,w:ww,delay:time,alpha:0,target:rnd(0.6,1.0),hi:Math.random()<0.4});
+      if(depth>0&&r>rem*0.3&&Math.random()<0.22)
+        branch(nx,ny,a+rnd(0.3,0.85)*pick([-1,1]),r*rnd(0.25,0.48),Math.max(0.25,ww*0.52),depth-1,time+rnd(12,55));
+      x=nx;y=ny;r-=sl;ww=Math.max(0.18,ww*0.987);time+=rnd(3,16);
+    }
+  }
+  const off2=rnd(0,Math.PI*2);
+  for(let i=0;i<arms;i++){
+    const a=off2+(i/arms)*Math.PI*2+rnd(-0.18,0.18);
+    branch(cx,cy,a,maxL*rnd(0.5,1.0),rnd(1.2,2.4),3,rnd(0,18));
+  }
+  const rad=rnd(18,58),pts=10,sa=rnd(0,Math.PI*2),cov=rnd(0.4,0.78);
+  for(let i=0;i<pts*cov|0;i++){
+    const a1=sa+(i/pts)*Math.PI*2,a2=sa+((i+1)/pts)*Math.PI*2;
+    segs.push({x1:cx+Math.cos(a1)*rad*rnd(0.88,1.12),y1:cy+Math.sin(a1)*rad*rnd(0.88,1.12),
+               x2:cx+Math.cos(a2)*rad*rnd(0.88,1.12),y2:cy+Math.sin(a2)*rad*rnd(0.88,1.12),
+               w:rnd(0.3,0.9),delay:rnd(15,80),alpha:0,target:rnd(0.3,0.62),hi:false});
+  }
+  return segs;
+}
+
+function drawSeg(c,s,a){
+  c.save(); c.globalAlpha=a; c.lineCap='round';
+  c.strokeStyle='rgba(5,18,35,0.88)'; c.lineWidth=s.w+1.1;
+  c.beginPath();c.moveTo(s.x1,s.y1);c.lineTo(s.x2,s.y2);c.stroke();
+  c.strokeStyle='rgba(15,45,80,0.92)'; c.lineWidth=s.w;
+  c.beginPath();c.moveTo(s.x1,s.y1);c.lineTo(s.x2,s.y2);c.stroke();
+  const dx=s.x2-s.x1,dy=s.y2-s.y1,l=Math.sqrt(dx*dx+dy*dy)||1;
+  const ox=-dy/l*0.6,oy=dx/l*0.6;
+  const gl=c.createLinearGradient(s.x1,s.y1,s.x2,s.y2);
+  gl.addColorStop(0,'rgba(210,242,255,0)');
+  gl.addColorStop(.5,'rgba(235,250,255,0.82)');
+  gl.addColorStop(1,'rgba(210,242,255,0)');
+  c.strokeStyle=gl;c.lineWidth=s.hi?0.7:0.4;c.globalAlpha=a*(s.hi?0.5:0.25);
+  c.beginPath();c.moveTo(s.x1+ox,s.y1+oy);c.lineTo(s.x2+ox,s.y2+oy);c.stroke();
+  c.restore();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// JEE TEXT CRACK SYSTEM
+// ─────────────────────────────────────────────────────────────────────────────
+// Micro-cracks grow ON the JEE text — hairline at first, widening per clicks.
+// They originate from the text edges and stroke paths.
+
+// Generate a point on the "edge" of JEE text using pixel sampling
+function sampleJeeEdgePoint() {
+  // Pick a random point inside JEE bounding area and check if it's on/near text
+  // We approximate the text boundary with stroke-only rendering
+  const margin = jeeFontSize * 0.1;
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const x = rnd(jeeX - jeeW*0.55, jeeX + jeeW*0.55);
+    const y = rnd(jeeY - jeeH*0.55, jeeY + jeeH*0.55);
+    // Sample the jeeOff canvas pixel at this location
+    const px = joct.getImageData(x|0, y|0, 1, 1).data;
+    if (px[3] > 30) return {x, y}; // on the text
+  }
+  // Fallback: random point near text center
+  return { x: jeeX + rnd(-jeeW*0.4, jeeW*0.4), y: jeeY + rnd(-jeeH*0.3, jeeH*0.3) };
+}
+
+// Build a micro-crack starting from a text edge point, staying SHORT
+function buildJeeCrack(startPt, w) {
+  const segs = [];
+  const maxLen = rnd(4, 14 + jeeCrackWidth * 8); // grows with crack width param
+  let x = startPt.x, y = startPt.y;
+  let a = rnd(0, Math.PI*2);
+  let rem = maxLen;
+  let time = rnd(0, 40);
+
+  while (rem > 1 && segs.length < 12) {
+    const sl = rem * rnd(0.2, 0.45);
+    a += rnd(-0.35, 0.35);
+    const nx = x + Math.cos(a)*sl, ny = y + Math.sin(a)*sl;
+    segs.push({ x1:x, y1:y, x2:nx, y2:ny, w:w,
+                delay:time, alpha:0, target:rnd(0.55, 0.88), hi:Math.random()<0.45,
+                onText:true });
+    // Rare sub-branch
+    if (rem > maxLen*0.4 && Math.random() < 0.25) {
+      const ba = a + rnd(0.4, 0.9) * pick([-1,1]);
+      let bx=nx, by=ny, br=rem*rnd(0.2,0.38), ba2=ba, bt=time+rnd(8,30);
+      while (br > 1 && segs.length < 12) {
+        const bsl = br * rnd(0.25,0.5); ba2 += rnd(-0.3,0.3);
+        const bnx=bx+Math.cos(ba2)*bsl, bny=by+Math.sin(ba2)*bsl;
+        segs.push({x1:bx,y1:by,x2:bnx,y2:bny,w:w*0.55,delay:bt,alpha:0,target:rnd(0.4,0.7),hi:false,onText:true});
+        bx=bnx;by=bny;br-=bsl;bt+=rnd(4,14);
+      }
+    }
+    x=nx; y=ny; rem-=sl;
+    time += rnd(3,12);
+  }
+  return segs;
+}
+
+// Draw a JEE crack segment — drawn WITH clipping to text shape for realism
+// (we draw without clip for perf, but color them to match text damage)
+function drawJeeSeg(c, s, a) {
+  c.save(); c.globalAlpha = a; c.lineCap = 'round';
+  // Dark fracture on pale text
+  c.strokeStyle = `rgba(20,55,95,${0.85})`;
+  c.lineWidth   = s.w + 0.5;
+  c.beginPath(); c.moveTo(s.x1,s.y1); c.lineTo(s.x2,s.y2); c.stroke();
+  c.strokeStyle = `rgba(5,20,48,0.92)`;
+  c.lineWidth   = s.w;
+  c.beginPath(); c.moveTo(s.x1,s.y1); c.lineTo(s.x2,s.y2); c.stroke();
+  // White melt gleam
+  const dx=s.x2-s.x1,dy=s.y2-s.y1,l=Math.sqrt(dx*dx+dy*dy)||1;
+  const ox=-dy/l*0.5,oy=dx/l*0.5;
+  c.strokeStyle='rgba(255,255,255,0.7)'; c.lineWidth=0.4; c.globalAlpha=a*0.4;
+  c.beginPath(); c.moveTo(s.x1+ox,s.y1+oy); c.lineTo(s.x2+ox,s.y2+oy); c.stroke();
+  c.restore();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// JEE SHATTER — sample pixels and create falling text fragments
+// ─────────────────────────────────────────────────────────────────────────────
+function shatterJEE() {
+  if (jeeShattered) return;
+  jeeShattered = true;
+  jeeTextPieces = [];
+  showSuccess();
+
+  // Sample the jeeOff canvas in a grid — each non-transparent cell becomes a piece
+  const step = 12; // sample grid size in px
+  const imgData = joct.getImageData(0, 0, W, H);
+
+  for (let sy = (jeeY - jeeH*0.6)|0; sy < (jeeY + jeeH*0.6)|0; sy += step) {
+    for (let sx = (jeeX - jeeW*0.6)|0; sx < (jeeX + jeeW*0.6)|0; sx += step) {
+      const idx = (clamp(sy,0,H-1) * W + clamp(sx,0,W-1)) * 4;
+      if (imgData.data[idx+3] < 25) continue; // skip transparent
+
+      // Build a small polygon piece
+      const pw = step * rnd(0.8,1.4);
+      const ph = step * rnd(0.8,1.4);
+      const col = `rgba(${imgData.data[idx]},${imgData.data[idx+1]},${imgData.data[idx+2]},`;
+
+      // Blast velocity — pieces fly outward from center
+      const angle = Math.atan2(sy - jeeY, sx - jeeX);
+      const spd   = rnd(1, 6) * (1 + totalDamage);
+      jeeTextPieces.push({
+        x: sx + step/2, y: sy + step/2,
+        vx: Math.cos(angle)*spd * rnd(0.5,1.5),
+        vy: Math.sin(angle)*spd - rnd(0.5,3.5),
+        rot: rnd(0, Math.PI*2),
+        rotV: rnd(-0.18, 0.18),
+        w: pw, h: ph,
+        alpha: rnd(0.75,1.0),
+        col,
+      });
+    }
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ICE CHUNKS (from ice surface, not text)
+// ─────────────────────────────────────────────────────────────────────────────
+function makeChunkPoly(n) {
+  const pts=[];
+  for(let i=0;i<n;i++){const a=(i/n)*Math.PI*2+rnd(-0.3,0.3),r=rnd(0.55,1.0);pts.push([Math.cos(a)*r,Math.sin(a)*r]);}
+  return pts;
+}
+function spawnChunks(cx,cy,count){
+  for(let i=0;i<count;i++){
+    const size=rnd(7,32)*(1-totalDamage*0.38);
+    const angle=rnd(0,Math.PI*2),speed=rnd(1.2,5);
+    chunks.push({x:cx,y:cy,vx:Math.cos(angle)*speed*rnd(0.6,1.4),
+      vy:Math.sin(angle)*speed-rnd(1.5,4.5),rot:rnd(0,Math.PI*2),
+      rotV:rnd(-0.12,0.12),size,poly:makeChunkPoly(4+(Math.random()*3|0)),
+      alpha:rnd(0.72,0.94),fade:rnd(0.005,0.013),settled:false,
+      r:172+(Math.random()*42|0),g:212+(Math.random()*32|0),b:238+(Math.random()*16|0)});
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DRIPS & PUDDLES
+// ─────────────────────────────────────────────────────────────────────────────
+function spawnDrip(x,y){
+  drips.push({x,y,vx:rnd(-0.4,0.4),vy:rnd(0.7,2.0),size:rnd(1.5,3.8),alpha:rnd(0.45,0.75),trail:[]});
+}
+function addPuddle(x,y,r){
+  pctx.save(); pctx.globalAlpha=rnd(0.04,0.11);
+  const g=pctx.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,'rgba(115,188,228,0.58)');g.addColorStop(1,'rgba(75,148,208,0)');
+  pctx.fillStyle=g; pctx.beginPath(); pctx.ellipse(x,y,r,r*0.32,0,0,Math.PI*2); pctx.fill();
+  pctx.globalAlpha=0.055; pctx.strokeStyle='rgba(220,244,255,0.75)'; pctx.lineWidth=0.7;
+  pctx.beginPath(); pctx.ellipse(x,y,r*0.5,r*0.1,rnd(-0.3,0.3),0,Math.PI*2); pctx.stroke();
+  pctx.restore();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AUDIO
+// ─────────────────────────────────────────────────────────────────────────────
+let actx=null;
+function initAudio(){if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();}
+function crackSound(intensity){
+  if(!actx)return;
+  const now=actx.currentTime,len=actx.sampleRate*0.1|0;
+  const buf=actx.createBuffer(1,len,actx.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3.0);
+  const src=actx.createBufferSource();src.buffer=buf;
+  const f=actx.createBiquadFilter();f.type='bandpass';f.frequency.value=2200+Math.random()*2500;f.Q.value=0.5;
+  const g=actx.createGain();g.gain.setValueAtTime(intensity*0.58,now);g.gain.exponentialRampToValueAtTime(0.001,now+0.09);
+  src.connect(f);f.connect(g);g.connect(actx.destination);src.start(now);
+}
+function dripSound(){
+  if(!actx||Math.random()>0.3)return;
+  const now=actx.currentTime;
+  const osc=actx.createOscillator();osc.type='sine';
+  osc.frequency.setValueAtTime(1300+Math.random()*700,now);osc.frequency.exponentialRampToValueAtTime(380,now+0.12);
+  const g=actx.createGain();g.gain.setValueAtTime(0.065,now);g.gain.exponentialRampToValueAtTime(0.0001,now+0.13);
+  osc.connect(g);g.connect(actx.destination);osc.start(now);osc.stop(now+0.14);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SHOCKWAVE
+// ─────────────────────────────────────────────────────────────────────────────
+const swEl=document.getElementById('sw');
+function shockwave(x,y){
+  swEl.style.cssText=`left:${x}px;top:${y}px;width:0;height:0;opacity:1;transition:none;border-color:rgba(190,235,255,0.8)`;
+  requestAnimationFrame(()=>{
+    swEl.style.transition='width .35s cubic-bezier(.05,.7,.4,1),height .35s cubic-bezier(.05,.7,.4,1),opacity .35s ease-out';
+    swEl.style.width='220px';swEl.style.height='220px';swEl.style.opacity='0';
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CLICK HANDLER
+// ─────────────────────────────────────────────────────────────────────────────
+window.addEventListener('click', e => {
+  // After shatter — restart on click
+  
+  initAudio();
+  const x=e.clientX, y=e.clientY;
+  clickCount++;
+  totalDamage = clamp(totalDamage + 0.06 + clickCount*0.004, 0, 1);
+  counterEl.textContent = `${clickCount} / 100`;
+
+  if (clickCount===1) hintEl.style.opacity='0';
+
+  // Shake
+  const vx=rnd(-2,2),vy=rnd(-1.4,1.4);
+  document.body.style.cssText=`transform:translate(${vx}px,${vy}px);transition:transform 0.04s`;
+  setTimeout(()=>{document.body.style.cssText='transform:translate(0,0);transition:transform 0.09s';},55);
+
+  shockwave(x,y);
+  crackSound(0.38+totalDamage*0.52);
+
+  // Ice surface cracks
+  liveSegs.push(...buildCracks(x,y));
+
+  // Ice chunks
+  spawnChunks(x,y,2+(totalDamage*7|0)+(Math.random()*3|0));
+
+  // Drips
+  for(let i=0;i<1+(totalDamage*4|0);i++) spawnDrip(x+rnd(-38,38),y+rnd(-10,18));
+
+  // Slab thinning
+  iceAlpha = Math.max(0.04, iceAlpha - 0.035 - totalDamage*0.018);
+
+  // ── JEE TEXT CRACKS ─────────────────────────────────────────────
+  if (!jeeShattered) {
+    if (clickCount >= 100) {
+      // SHATTER — text breaks apart
+      shatterJEE();
+    } else if (clickCount >= 10) {
+      // Crack width grows: 0.6px base, +1px every 5 clicks above 10
+      jeeCrackWidth = 0.3 + ((clickCount - 10) / 5) * 0.15;
+      jeeCrackWidth = Math.min(jeeCrackWidth, 2.25);
+
+      // Add 1–3 new micro-cracks on each click after 10
+      const newCrackCount = 1 + (Math.random()*2|0) + (clickCount > 30 ? 1 : 0) + (clickCount > 60 ? 1 : 0);
+      for (let i=0; i<newCrackCount; i++) {
+        const pt = sampleJeeEdgePoint();
+        jeeCracks.push(...buildJeeCrack(pt, jeeCrackWidth));
+      }
+    } else {
+      // Before 100 clicks: very rare hairline stress marks (1 in 8 chance)
+      if (Math.random() < 0.12) {
+        const pt = sampleJeeEdgePoint();
+        jeeCracks.push(...buildJeeCrack(pt, 0.175));
+      }
+    }
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RENDER LOOP
+// ─────────────────────────────────────────────────────────────────────────────
+let last=0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  const dt=Math.min(ts-last,50);last=ts;
+
+  // ── 1. ICE SLAB ──────────────────────────────────────────────
+  ictx.clearRect(0,0,W,H);
+  drawIceSlab(ictx, iceAlpha);
+  ictx.drawImage(crackOff,0,0); // committed ice cracks
+
+  // Animate live ice surface cracks
+  const keep=[],commit=[];
+  for(const s of liveSegs){
+    s.delay-=dt; if(s.delay>0){keep.push(s);continue;}
+    s.alpha=Math.min(s.target,s.alpha+0.06+Math.random()*0.04);
+    drawSeg(ictx,s,s.alpha);
+    if(s.alpha>=s.target-0.01)commit.push(s); else keep.push(s);
+  }
+  liveSegs=keep;
+  for(const s of commit)drawSeg(coctx,s,s.target);
+
+  // ── 2. JEE CANVAS ────────────────────────────────────────────
+  jctx.clearRect(0,0,W,H);
+
+  if (!jeeShattered) {
+    // Draw JEE base text
+    jctx.drawImage(jeeOff,0,0);
+    // Draw committed JEE cracks
+    jctx.drawImage(jeeCrackOff,0,0);
+
+    // Animate live JEE cracks
+    const jkeep=[],jcommit=[];
+    for(const s of jeeCracks){
+      s.delay-=dt; if(s.delay>0){jkeep.push(s);continue;}
+      s.alpha=Math.min(s.target,s.alpha+0.055+Math.random()*0.04);
+      drawJeeSeg(jctx,s,s.alpha);
+      if(s.alpha>=s.target-0.01)jcommit.push(s); else jkeep.push(s);
+    }
+    jeeCracks=jkeep;
+    for(const s of jcommit)drawJeeSeg(jcoctx,s,s.target);
+
+    // Subtle crack damage overlay — darkens text slightly per crack density
+    if(clickCount>8){
+      const damage=clamp((clickCount-8)/92,0,1);
+      jctx.save();
+      jctx.globalCompositeOperation='multiply';
+      jctx.globalAlpha=damage*0.28;
+      jctx.fillStyle='rgba(140,185,220,1)';
+      // Clip to text shape only
+      jctx.font=`900 ${jeeFontSize}px Georgia,'Times New Roman',serif`;
+      jctx.textAlign='center';jctx.textBaseline='middle';
+      jctx.beginPath();
+      // Use the text as clip path via fill (globalCompositeOperation takes care of it)
+      jctx.fillText('JEE',jeeX,jeeY);
+      jctx.restore();
+    }
+
+  } else {
+    // SHATTERED — draw flying text pieces
+    for(let i=jeeTextPieces.length-1;i>=0;i--){
+      const p=jeeTextPieces[i];
+      p.vy+=GRAVITY*0.9; p.vx*=0.994;
+      p.x+=p.vx; p.y+=p.vy;
+      p.rot+=p.rotV;
+      p.alpha-=0.004;
+      if(p.alpha<=0||p.y>H+40){jeeTextPieces.splice(i,1);continue;}
+
+      // Land on floor — settle and add puddle
+      if(p.y>H*0.88&&!p.settled){
+        p.settled=true; p.vy*=-0.15; p.rotV*=0.1;
+        if(Math.random()<0.4) addPuddle(p.x,H*0.93,rnd(4,12));
+      }
+
+      jctx.save();
+      jctx.translate(p.x,p.y); jctx.rotate(p.rot);
+      jctx.globalAlpha=p.alpha;
+      jctx.fillStyle=p.col+'0.9)';
+      jctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+      // Glint
+      jctx.globalAlpha=p.alpha*0.3;
+      jctx.strokeStyle='rgba(255,255,255,0.7)';jctx.lineWidth=0.5;
+      jctx.strokeRect(-p.w/2,-p.h/2,p.w,p.h);
+      jctx.restore();
+    }
+  }
+
+  // ── 3. FX CANVAS (chunks, drips) ──────────────────────────────
+  fctx.clearRect(0,0,W,H);
+
+  for(let i=chunks.length-1;i>=0;i--){
+    const ch=chunks[i];
+    if(!ch.settled){
+      ch.vy+=GRAVITY;ch.vx*=0.995;ch.x+=ch.vx;ch.y+=ch.vy;ch.rot+=ch.rotV;
+      if(ch.y>H*0.85+rnd(-40,40)){
+        ch.settled=true;ch.vx=0;ch.vy=0;ch.rotV*=0.1;
+        if(Math.random()<0.55){addPuddle(ch.x,H*0.94,ch.size*rnd(1.4,2.8));dripSound();}
+      }
+    } else {ch.alpha-=ch.fade*0.4;ch.size*=0.998;}
+    if(ch.alpha<=0.02){chunks.splice(i,1);continue;}
+    fctx.save();fctx.translate(ch.x,ch.y);fctx.rotate(ch.rot);fctx.scale(ch.size,ch.size);
+    fctx.globalAlpha=ch.alpha*0.82;
+    fctx.beginPath();fctx.moveTo(ch.poly[0][0],ch.poly[0][1]);
+    for(let j=1;j<ch.poly.length;j++)fctx.lineTo(ch.poly[j][0],ch.poly[j][1]);
+    fctx.closePath();
+    const cg=fctx.createLinearGradient(-1,-1,1,1);
+    cg.addColorStop(0,`rgba(${ch.r},${ch.g},${ch.b},0.9)`);
+    cg.addColorStop(1,`rgba(${ch.r-18},${ch.g-8},${ch.b},0.82)`);
+    fctx.fillStyle=cg;fctx.fill();
+    fctx.globalAlpha=ch.alpha*0.48;fctx.strokeStyle='rgba(15,45,80,0.65)';fctx.lineWidth=0.04;fctx.stroke();
+    fctx.globalAlpha=ch.alpha*0.4;fctx.strokeStyle='rgba(255,255,255,0.85)';fctx.lineWidth=0.06;
+    fctx.beginPath();fctx.moveTo(ch.poly[0][0]*0.5,ch.poly[0][1]*0.5);fctx.lineTo(ch.poly[1][0]*0.5,ch.poly[1][1]*0.5);fctx.stroke();
+    fctx.restore();
+  }
+
+  for(let i=drips.length-1;i>=0;i--){
+    const dr=drips[i];
+    dr.trail.push({x:dr.x,y:dr.y});
+    if(dr.trail.length>20)dr.trail.shift();
+    dr.x+=dr.vx+Math.sin(ts*0.003+i)*0.13;dr.y+=dr.vy;dr.vy+=0.038;dr.vx*=0.98;
+    if(dr.y>H*0.9){addPuddle(dr.x,H*0.93,dr.size*rnd(5,12));dripSound();drips.splice(i,1);continue;}
+    dr.alpha-=0.0038;
+    if(dr.alpha<=0){drips.splice(i,1);continue;}
+    if(dr.trail.length>2){
+      fctx.save();fctx.globalAlpha=dr.alpha*0.38;fctx.strokeStyle='rgba(135,198,238,0.68)';
+      fctx.lineWidth=dr.size*0.32;fctx.lineCap='round';
+      fctx.beginPath();fctx.moveTo(dr.trail[0].x,dr.trail[0].y);
+      for(const pt of dr.trail)fctx.lineTo(pt.x,pt.y);fctx.stroke();fctx.restore();
+    }
+    fctx.save();fctx.globalAlpha=dr.alpha*0.72;
+    const dg=fctx.createRadialGradient(dr.x,dr.y,0,dr.x,dr.y,dr.size);
+    dg.addColorStop(0,'rgba(220,245,255,0.9)');dg.addColorStop(1,'rgba(95,175,228,0)');
+    fctx.fillStyle=dg;fctx.beginPath();fctx.ellipse(dr.x,dr.y,dr.size*0.58,dr.size,0,0,Math.PI*2);fctx.fill();
+    fctx.restore();
+  }
+
+  // Passive ambient drips from cracks
+  if(clickCount>0&&Math.random()<0.01*totalDamage){
+    spawnDrip(rnd(W*0.1,W*0.9),rnd(H*0.05,H*0.55));
+  }
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
